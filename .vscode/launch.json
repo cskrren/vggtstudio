@@ -1,0 +1,29 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug torchrun train.py",
+            "type": "python",
+            "request": "launch",
+            "program": "-m",
+            "args": [
+                "torch.distributed.run",
+                "--nproc_per_node=1",
+                "--master_port=16663",
+                "launch.py",
+                "--config",
+                "worldmirror",
+            ],
+            "env": {
+                "TORCH_DISTRIBUTED_DEBUG": "DETAIL",
+                "PYTHONUNBUFFERED": "1",
+                "NCCL_DEBUG": "INFO",
+                "LD_LIBRARY_PATH": "/usr/local/cuda-12.4/lib64"
+            },
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "cwd": "${workspaceFolder}",
+            "python": "/usr/local/bin/python"
+        }
+    ]
+}

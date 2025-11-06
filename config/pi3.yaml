@@ -1,0 +1,170 @@
+defaults:
+  - default_dataset.yaml
+
+mode: train
+exp_name: pi3_scannetppv2
+img_size: 518
+num_workers: 8
+seed_value: 42
+accum_steps: 1    # We did not use gradient accumulation in our training, while if you suffer from OOM, you can try to use it.
+patch_size: 14
+val_epoch_freq: 100
+max_img_per_gpu: 24
+batch_size: 1
+num_images_per_batch: 8
+limit_train_batches: 800
+limit_val_batches: 400
+
+data:
+  # The code for data still looks too complicated. I should refactor this again (do I have time?...)
+  train:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: ${num_workers}
+    max_img_per_gpu: ${max_img_per_gpu}
+    batch_size: ${batch_size}
+    num_images_per_batch: ${num_images_per_batch}
+
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      debug: True
+      repeat_batch: False
+      normalize: False
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_configs:
+        - _target_: data.datasets.scannetppv2.ScannetppV2Dataset
+          data_json: ./config/data_json/scannetppv2/train.json
+          view_sampler_cfg:
+            name: rank
+            max_sampled_views: 24
+            min_distance_between_views: 8
+            max_distance_between_views: 24
+  val:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: ${num_workers}
+    max_img_per_gpu: ${max_img_per_gpu}
+    batch_size: ${batch_size}
+    num_images_per_batch: ${num_images_per_batch}
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      debug: True
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_configs:
+        - _target_: data.datasets.scannetppv2.ScannetppV2Dataset
+          data_json: ./config/data_json/scannetppv2/val.json
+          view_sampler_cfg: 
+            name: rank
+            max_sampled_views: 24
+            min_distance_between_views: 8
+            max_distance_between_views: 24
+  test:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: ${num_workers}
+    max_img_per_gpu: ${max_img_per_gpu}
+    batch_size: 1
+    num_images_per_batch: 8
+    common_config:
+      img_size: ${img_size}
+      patch_size: ${patch_size}
+      debug: True
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_configs:
+        - _target_: data.datasets.scannetppv2.ScannetppV2Dataset
+          data_json: ./config/data_json/scannetppv2/test.json
+          view_sampler_cfg:
+            name: rank
+            max_sampled_views: 24
+            min_distance_between_views: 8
+            max_distance_between_views: 24
+
+logging:
+  log_dir: /cpfs/user/renkerui/cvpr26/unieye/logs/${exp_name}
+  log_visuals: False
+  log_freq: 5
+  log_level_primary: DEBUG
+  log_level_secondary: WARNING
+  all_ranks: False
+  tensorboard_writer:
+    _target_: train_utils.tb_writer.TensorBoardLogger
+    path: ${logging.log_dir}/tensorboard
+  scalar_keys_to_log:
+    train:
+      keys_to_log:
+        - loss_objective
+        - loss_camera
+        - loss_depth
+    val:
+      keys_to_log:
+        - loss_objective
+        - loss_camera
+        - loss_depth
+
+checkpoint:
+  save_dir: /cpfs/user/renkerui/cvpr26/unieye/logs/${exp_name}/ckpts
+  save_freq: 10
+  resume_checkpoint_path: /cpfs/shared/landmark/renkerui/pretrained/pi3/model.safetensors
+  strict: False
+
+loss:
+  _target_: models.pi3.models.loss.Pi3Loss
+  train_conf: False
+
+optim:
+  param_group_modifiers: False
+
+  optimizer:
+    _target_: torch.optim.AdamW
+    lr: 5e-4
+    weight_decay: 0.05
+
+  frozen_module_names:
+      - "encoder"
+      - "decoder"
+
+  amp:
+    enabled: True
+    amp_dtype: bfloat16
+
+  gradient_clip: null
+
+  options:
+    lr:
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+          schedulers:
+            - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+              start_value: 1e-8
+              end_value: 5e-5
+            - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+              start_value: 5e-5
+              end_value: 1e-8
+          lengths: [0.05, 0.95]
+          interval_scaling: ['rescaled', 'rescaled']
+    weight_decay:
+      - scheduler:
+          _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 0.05
+
+max_epochs: 10000
+
+model:
+  _target_: models.pi3.models.pi3.Pi3
+
+distributed:
+  # check https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html for options
+  backend: nccl
+  comms_dtype: None
+  find_unused_parameters: True
+  timeout_mins: 30
+  gradient_as_bucket_view: True  # Less memory used
+  bucket_cap_mb: 25
+  broadcast_buffers: True
+
+cuda:
+    cudnn_deterministic: False
+    cudnn_benchmark: False
+    allow_tf32: True
