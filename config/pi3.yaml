@@ -2,7 +2,7 @@ defaults:
   - default_dataset.yaml
 
 mode: train
-exp_name: pi3_scannetppv2
+exp_name: pi3
 img_size: 518
 num_workers: 8
 seed_value: 42
@@ -14,6 +14,9 @@ batch_size: 1
 num_images_per_batch: 8
 limit_train_batches: 800
 limit_val_batches: 400
+add_depth: False
+add_intrinsic: False
+add_extrinsic: False
 
 data:
   # The code for data still looks too complicated. I should refactor this again (do I have time?...)
@@ -82,7 +85,7 @@ data:
             max_distance_between_views: 24
 
 logging:
-  log_dir: /cpfs/user/renkerui/cvpr26/unieye/logs/${exp_name}
+  log_dir: logs/${exp_name}
   log_visuals: False
   log_freq: 5
   log_level_primary: DEBUG
@@ -104,9 +107,9 @@ logging:
         - loss_depth
 
 checkpoint:
-  save_dir: /cpfs/user/renkerui/cvpr26/unieye/logs/${exp_name}/ckpts
+  save_dir: logs/${exp_name}/ckpts
   save_freq: 10
-  resume_checkpoint_path: /cpfs/shared/landmark/renkerui/pretrained/pi3/model.safetensors
+  resume_checkpoint_path: /cpfs/user/renkerui/pretrained/pi3/model.safetensors
   strict: False
 
 loss:

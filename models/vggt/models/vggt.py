@@ -12,7 +12,7 @@ from models.vggt.models.aggregator import Aggregator
 from models.vggt.heads.camera_head import CameraHead
 from models.vggt.heads.dpt_head import DPTHead
 from models.vggt.heads.track_head import TrackHead
-
+from models.vggt.utils.pose_enc import pose_encoding_to_extri_intri
 
 class VGGT(nn.Module, PyTorchModelHubMixin):
     def __init__(self, img_size=518, patch_size=14, embed_dim=1024,
@@ -57,7 +57,10 @@ class VGGT(nn.Module, PyTorchModelHubMixin):
                 pose_enc_list = self.camera_head(aggregated_tokens_list)
                 predictions["pose_enc"] = pose_enc_list[-1]  # pose encoding of the last iteration
                 predictions["pose_enc_list"] = pose_enc_list
-                
+                extrinsic, intrinsic = pose_encoding_to_extri_intri(predictions["pose_enc"], images.shape[-2:])
+                predictions["extrinsic"] = extrinsic
+                predictions["intrinsic"] = intrinsic
+                            
             if self.depth_head is not None:
                 depth, depth_conf = self.depth_head(
                     aggregated_tokens_list, images=images, patch_start_idx=patch_start_idx

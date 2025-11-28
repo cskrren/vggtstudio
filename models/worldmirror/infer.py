@@ -8,18 +8,18 @@ import numpy as np
 import torch
 from PIL import Image
 
-from src.models.models.worldmirror import WorldMirror
-from src.utils.inference_utils import prepare_images_to_tensor
-from src.utils.video_utils import video_to_image_frames
-from src.models.utils.geometry import depth_to_world_coords_points
-from src.models.utils.geometry import create_pixel_coordinate_grid
+from models.worldmirror.models.models.worldmirror import WorldMirror
+from models.worldmirror.utils.inference_utils import prepare_images_to_tensor
+from models.worldmirror.utils.video_utils import video_to_image_frames
+from models.worldmirror.models.utils.geometry import depth_to_world_coords_points
+from models.worldmirror.models.utils.geometry import create_pixel_coordinate_grid
 
-from src.utils.save_utils import save_depth_png, save_depth_npy, save_normal_png
-from src.utils.save_utils import save_scene_ply, save_gs_ply, save_points_ply
-from src.utils.render_utils import render_interpolated_video
+from models.worldmirror.utils.save_utils import save_depth_png, save_depth_npy, save_normal_png
+from models.worldmirror.utils.save_utils import save_scene_ply, save_gs_ply, save_points_ply
+from models.worldmirror.utils.render_utils import render_interpolated_video
 
-from src.utils.build_pycolmap_recon import build_pycolmap_reconstruction
-from src.models.utils.camera_utils import vector_to_camera_matrices
+from models.worldmirror.utils.build_pycolmap_recon import build_pycolmap_reconstruction
+from models.worldmirror.models.utils.camera_utils import vector_to_camera_matrices
 
 def create_confidence_mask(confidence: torch.Tensor,
                           conf_threshold_percent: float = 30.0) -> torch.Tensor:
@@ -61,9 +61,6 @@ def create_confidence_mask(confidence: torch.Tensor,
 def main():
     parser = argparse.ArgumentParser(description="HunyuanWorld-Mirror inference")
     parser.add_argument("--input_path", type=str, default="examples/stylistic/Cat_Girl", help="Input can be: a directory of images; a single video file; or a directory containing multiple video files (.mp4/.avi/.mov/.webm/.gif). If directory has multiple videos, frames from all clips are extracted (using --fps) and merged in filename order.")
-    parser.add_argument("--num_views", type=int, default=-1, help="number of views.")
-    parser.add_argument("--num_per_views", type=int, default=-1, help="number of views.")
-    parser.add_argument("--num_avg_views", type=int, default=-1, help="number of views.")
     parser.add_argument("--output_path", type=str, default="inference_output")
     parser.add_argument("--conf_threshold", type=float, default=0.0, help="Confidence threshold percentage for filtering points (0-100)")
     parser.add_argument("--fps", type=int, default=1, help="Frames per second for video extraction")
@@ -80,6 +77,7 @@ def main():
     parser.add_argument("--cond_pose", action="store_true", help="Use camera pose conditioning if available")
     parser.add_argument("--cond_intrinsics", action="store_true", help="Use intrinsics conditioning if available")
     parser.add_argument("--cond_depth", action="store_true", help="Use depth conditioning if available")
+    parser.add_argument("--infer_gs", action="store_true", help="Inference Gaussians or not")
     args = parser.parse_args()
 
     # Print inference parameters
@@ -94,7 +92,7 @@ def main():
 
     # 1) Init model - This requires internet access or the huggingface hub cache to be pre-downloaded
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = WorldMirror.from_pretrained("/cpfs/user/renkerui/cvpr26/worldmirror/ckpts").to(device)
+    model = WorldMirror.from_pretrained("/cpfs/user/renkerui/pretrained/worldmirror").to(device)
     model.eval()
     
     input_path = Path(args.input_path)
@@ -140,19 +138,17 @@ def main():
     else:
         raise ValueError(f"❌ Invalid input path: {input_path}")
 
-    if args.num_views > 0:
-        img_paths = img_paths[:args.num_views]
-    if args.num_per_views > 0:
-        img_paths = img_paths[::args.num_per_views]
-    if args.num_avg_views > 0:
-        img_paths = img_paths[::len(img_paths) // args.num_avg_views]
-
     # 3) Load and preprocess images
-    views = {}
     imgs = prepare_images_to_tensor(img_paths, target_size=args.target_size, resize_strategy="crop").to(device)  # [1,S,3,H,W], in [0,1]
-    views["img"] = imgs
+    views ={
+        "img": imgs,
+        "add_depth": args.cond_depth, 
+        "add_intrinsic": args.cond_intrinsics,
+        "add_extrinsic": args.cond_pose,
+        "export_feat_layers": [], 
+        "infer_gs": args.infer_gs,
+    }
     B, S, C, H, W = imgs.shape
-    cond_flags = [0, 0, 0]
     print(f"📸 Loaded {S} images with shape {imgs.shape}")
 
     # 4) Inference
@@ -165,7 +161,7 @@ def main():
         amp_dtype = torch.float32
     with torch.no_grad():
         with torch.amp.autocast('cuda', enabled=bool(use_amp), dtype=amp_dtype):
-            predictions = model(views=views, cond_flags=cond_flags)  # Multi-modal inference with priors
+            predictions = model(views=views)  # Multi-modal inference with priors
     print(f"🕒 Inference time: {time.time() - start_time:.3f} seconds")
     
     # 5) Save results

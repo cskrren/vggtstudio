@@ -129,7 +129,7 @@ class WorldMirror(nn.Module, PyTorchModelHubMixin):
             dict: Prediction results dictionary
         """
         imgs = views['img']
-
+        cond_flags = [int(views['add_depth']), int(views['add_intrinsic']), int(views['add_extrinsic'])]
         # Enable conditional input during training if enabled, or during inference if any cond_flags are set
         use_cond = sum(cond_flags) > 0
         
@@ -199,7 +199,7 @@ class WorldMirror(nn.Module, PyTorchModelHubMixin):
             preds["normals_conf"] = norm_conf
         
         # 3D Gaussian Splatting
-        if self.enable_gs:
+        if self.enable_gs and views['infer_gs']:
             gs_feat, gs_depth, gs_depth_conf = self.gs_head(
                 token_list, images=imgs, patch_start_idx=patch_start_idx
             )

@@ -2,7 +2,7 @@ defaults:
   - default_dataset.yaml
 
 mode: train
-exp_name: vggt_scannetppv2
+exp_name: vggt
 img_size: 518
 num_workers: 8
 seed_value: 42
@@ -82,7 +82,7 @@ data:
             max_distance_between_views: 24
 
 logging:
-  log_dir: /cpfs/shared/landmark/renkerui/logs/${exp_name}
+  log_dir: /cpfs/user/renkerui/vggtstudio/logs/${exp_name}
   log_visuals: False
   log_freq: 5
   log_level_primary: DEBUG
@@ -95,18 +95,14 @@ logging:
     train:
       keys_to_log:
         - loss_objective
-        - loss_camera
-        - loss_depth
     val:
       keys_to_log:
         - loss_objective
-        - loss_camera
-        - loss_depth
 
 checkpoint:
-  save_dir: /cpfs/shared/landmark/renkerui/logs/${exp_name}/ckpts
+  save_dir: /cpfs/user/renkerui/vggtstudio/logs/${exp_name}/ckpts
   save_freq: 10
-  resume_checkpoint_path: /cpfs/shared/landmark/renkerui/pretrained/vggt/vggt.pt
+  resume_checkpoint_path: /cpfs/user/renkerui/pretrained/vggt/vggt.pt
   strict: False
 
 loss:

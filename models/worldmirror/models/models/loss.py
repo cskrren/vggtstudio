@@ -67,7 +67,6 @@ class MultitaskLoss(torch.nn.Module):
             total_loss = total_loss + point_loss
             loss_dict.update(point_loss_dict)
 
-
         loss_dict["objective"] = total_loss
 
         return loss_dict

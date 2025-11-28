@@ -1,5 +1,5 @@
 {
-    "data_root": "/cpfs/shared/landmark/renkerui/scannetppv2",
+    "data_root": "/cpfs/shared/smartbot/renkerui/mapanything/data/scannetppv2/",
     "scenes": [
         "00777c41d4",
         "00a231a370",

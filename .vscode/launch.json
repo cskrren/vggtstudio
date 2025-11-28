@@ -12,7 +12,7 @@
                 "--master_port=16663",
                 "launch.py",
                 "--config",
-                "worldmirror",
+                "da3nested",
             ],
             "env": {
                 "TORCH_DISTRIBUTED_DEBUG": "DETAIL",

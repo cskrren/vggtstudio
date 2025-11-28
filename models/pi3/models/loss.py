@@ -354,5 +354,29 @@ class Pi3Loss(nn.Module):
             loss_dict.update(camera_loss_details)
             loss_dict['objective'] = final_loss
 
+        result = find_nan_inf_keys(loss_dict)
+        if len(result) > 0:
+            raise ValueError("包含 NaN 或 Inf 的键:", result)
         return loss_dict
 
+def find_nan_inf_keys(data_dict):
+    """
+    找出字典中值为 NaN 或 Inf 的键
+    
+    Args:
+        data_dict: 要检查的字典
+        
+    Returns:
+        list: 包含所有值为 NaN 或 Inf 的键的列表
+    """
+    nan_inf_keys = []
+    
+    for key, value in data_dict.items():
+        # 检查是否为 NaN
+        if isinstance(value, float) and math.isnan(value):
+            nan_inf_keys.append(key)
+        # 检查是否为 Inf 或 -Inf
+        elif isinstance(value, float) and math.isinf(value):
+            nan_inf_keys.append(key)
+    
+    return nan_inf_keys

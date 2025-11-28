@@ -42,6 +42,7 @@ class MultitaskLoss(torch.nn.Module):
         Returns:
             Dict containing individual losses and total objective
         """
+        # with torch.amp.autocast(device_type='cuda', enabled=False): 
         total_loss = 0
         loss_dict = {}
         

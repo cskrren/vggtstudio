@@ -16,15 +16,18 @@ from iopath.common.file_io import g_pathmgr
 import torch.distributed as dist
 from pathlib import Path
 from typing import Dict, Iterable, List
-
-
-
 from collections import defaultdict
 from dataclasses import fields, is_dataclass
 from typing import Any, Mapping, Protocol, runtime_checkable
+import yaml
 
 
-
+def load_config_from_yaml(model):
+    yaml_file = model._yaml_config
+    with open(yaml_file, 'r', encoding='utf-8') as file:
+        config = yaml.safe_load(file)
+    config['_target_'] = model._target_
+    return config
 
 def check_and_fix_inf_nan(input_tensor, loss_name="default", hard_max=100):
     """

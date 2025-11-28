@@ -43,7 +43,7 @@ from train_utils.normalization import normalize_camera_extrinsics_and_points_bat
 from train_utils.optimizer import construct_optimizers
 
 from safetensors.torch import load_file
-
+from omegaconf import OmegaConf
 
 class Trainer:
     """
@@ -63,7 +63,7 @@ class Trainer:
         self,
         *,
         data: Dict[str, Any],
-        model: Dict[str, Any],
+        model: Union[str, Dict[str, Any]],
         logging: Dict[str, Any],
         checkpoint: Dict[str, Any],
         max_epochs: int,
@@ -79,6 +79,11 @@ class Trainer:
         loss: Optional[Dict[str, Any]] = None,
         env_variables: Optional[Dict[str, Any]] = None,
         accum_steps: int = 1,
+        add_depth: bool = False, 
+        add_intrinsic: bool = False,
+        add_extrinsic: bool = False,
+        export_feat_layers: Optional[list[int]] = [],
+        infer_gs: bool = False, 
         **kwargs,
     ):
         """
@@ -108,7 +113,12 @@ class Trainer:
 
         # Store Hydra configurations
         self.data_conf = data
-        self.model_conf = model
+        if isinstance(model, str):
+            self.model_conf = OmegaConf.load(model)
+        elif isinstance(model, dict):
+            self.model_conf = model
+        else:
+            raise TypeError(f"Unsupported type: {type(model)}, expected str or dict")
         self.loss_conf = loss
         self.logging_conf = logging
         self.checkpoint_conf = checkpoint
@@ -122,6 +132,11 @@ class Trainer:
         self.limit_train_batches = limit_train_batches
         self.limit_val_batches = limit_val_batches
         self.seed_value = seed_value
+        self.add_depth = add_depth
+        self.add_intrinsic = add_intrinsic
+        self.add_extrinsic = add_extrinsic
+        self.export_feat_layers = export_feat_layers
+        self.infer_gs = infer_gs
         
         # 'where' tracks training progress from 0.0 to 1.0 for schedulers
         self.where = 0.0
@@ -226,21 +241,6 @@ class Trainer:
         )
         if self.rank == 0:
             logging.info(f"Model state loaded. Missing keys: {missing or 'None'}. Unexpected keys: {unexpected or 'None'}.")
-
-        # # Load optimizer state if available and in training mode
-        # if "optimizer" in checkpoint:
-        #     logging.info(f"Loading optimizer state dict (rank {self.rank})")
-        #     self.optims.optimizer.load_state_dict(checkpoint["optimizer"])
-
-        # # Load training progress
-        # if "epoch" in checkpoint:
-        #     self.epoch = checkpoint["epoch"]
-        # self.steps = checkpoint["steps"] if "steps" in checkpoint else {"train": 0, "val": 0}
-        # self.ckpt_time_elapsed = checkpoint.get("time_elapsed", 0)
-
-        # # Load AMP scaler state if available
-        # if self.optim_conf.amp.enabled and "scaler" in checkpoint:
-        #     self.scaler.load_state_dict(checkpoint["scaler"])
 
     def _setup_device(self, device: str):
         """Sets up the device for training (CPU or CUDA)."""
@@ -752,9 +752,16 @@ class Trainer:
         views = {
             "img": batch["images"],
             "depthmap": batch["depths"],
-            "camera_pose": batch["camera_poses"],
-            "camera_intrinsics": batch["intrinsics"]
+            "camera_pose": batch["camera_poses"], #c2ws
+            "camera_extrinsics": batch["extrinsics"], # w2cs
+            "camera_intrinsics": batch["intrinsics"],
+            "add_depth": self.add_depth, 
+            "add_intrinsic": self.add_intrinsic,
+            "add_extrinsic": self.add_extrinsic,
+            "export_feat_layers": self.export_feat_layers, 
+            "infer_gs": self.infer_gs,
         }
+
         return views
 
     def _step(self, batch, model: nn.Module, phase: str, loss_meters: dict):

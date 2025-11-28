@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .gradio/
+.vscode/
 inference_output/
 submodules/gsplat/examples/pycolmap/
 skyseg.onnx
